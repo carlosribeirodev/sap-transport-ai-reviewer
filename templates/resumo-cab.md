@@ -18,7 +18,7 @@
 
 ## 3. Pré-requisitos e Sequência de Importação
 
-- **Ordem sugerida**: `<resumo claro da sequência ou independência>`
+- **Ordem sugerida**: `<resumo claro da sequência ou requests sem dependência detectada — lembrando que ausência de evidência não comprova independência>`
 - **Pré-requisitos externos a confirmar**: `<requests ou objetos fora do lote que precisam estar no destino>`
 
 ## 4. Pendências Obrigatórias antes do Go-Live
@@ -28,4 +28,5 @@
 
 ## 5. Limitações Conhecidas da Revisão
 
-- Análise consultiva baseada exclusivamente no arquivo exportado localmente; não substitui a validação da fila no `STMS` pela equipe Basis nem testes em QA.
+- Análise consultiva baseada exclusivamente no arquivo exportado localmente (e eventuais evidências locais opcionais via `--evidence` ou comparação via `--compare-target`); não substitui a validação da fila no `STMS` pela equipe Basis nem testes em QA. Status `E070` não comprova importação no destino.
+- Itens sem base anterior no `VRSD`, `DDIC` sem diff estrutural completo, registros `CORR` e resultados `ATC`/`SCI`/`ABAP Unit` ausentes devem ser confirmados manualmente quando aplicável.

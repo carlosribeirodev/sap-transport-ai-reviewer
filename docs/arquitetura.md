@@ -23,13 +23,15 @@ O projeto foi desenhado para manter **isolamento total entre o ambiente SAP e o 
 [output/relatorio-tecnico.md + output/resumo-cab.md]
 ```
 
-## Níveis de Exportação no ABAP
+## Níveis de Exportação no ABAP (Schema `2.0`)
 
-1. **`BASICA`**: cabeçalho do lote, requests, tasks e inventário completo de objetos (`E070`, `E07T`, `E071`, `TADIR`). Ideal para triagem rápida.
-2. **`INTERMEDIARIA`**: adiciona diffs dos objetos ABAP suportados (`PROG`, `REPS`, `CLAS`, `METH`, `CPUB`, `CPRI`, `CPRO`, `CLSD`) com proveniência de versão (`VRSD` / `REPOSRC`) e objetos compartilhados no lote.
-3. **`COMPLETA`** (padrão): adiciona consulta a ocorrências dos mesmos objetos em requests externas fora do lote e referências cruzadas de dependência detectadas nos diffs.
+1. **`BASICA`**: cabeçalho do lote (com versão do schema, origem do destino e resumo de cobertura), requests, tasks, inventário deduplicado de objetos (`E070`, `E07T`, `E071`, `TADIR`) e seção separada para registros `CORR`.
+2. **`INTERMEDIARIA`**: adiciona diffs com contexto (`@@ -old,+new @@`), histórico `VRSD`, blocos de contexto ativo (sem `+`) quando não há base anterior, nomes semânticos de métodos (`TMDIR`), enriquecimento DDIC opcional (`P_DDIC`) e objetos compartilhados no lote.
+3. **`COMPLETA`** (padrão): adiciona ocorrências em requests externas fora do lote (filtradas/agrupadas por padrão em 90 dias, até 10 detalhes/objeto, preservando modificáveis `D`/`L` e agrupando Transportes de Cópia `T`, com opção `P_EXTALL`), resumo seguro de chaves `E071K` (`TABU`/`VDAT`), possíveis parametrizações referenciadas e referências cruzadas de dependência.
+
+> Os scripts Python mantêm compatibilidade retroativa com exports **schema `1.0` (legado)**, aceitam evidências locais opcionais (`--evidence`) para histórico de importações (`STMS`) e qualidade (`ATC`/`SCI`/`ABAP Unit`), e comparação local opcional com outro export do destino (`--compare-target`) incluindo DDIC campo a campo, sem exigir RFC adicional.
 
 ## Papel dos Scripts vs. Papel da IA
 
-- **Scripts Python (`scripts/`)**: fazem trabalho determinístico — validam se o Markdown tem as seções esperadas, procuram padrões de segredos/dados pessoais, extraem inventário, calculam objetos compartilhados, identificam ocorrências externas e detectam referências cruzadas e ciclos.
-- **IA (Codex / LLM)**: interpreta o código ABAP dos diffs (performance, autorizações, exceções, controle transacional), correlaciona definições e chamadas entre requests, avalia risco de sobrescrita e redige os relatórios técnico e executivo (CAB) com rastreabilidade de evidências.
+- **Scripts Python (`scripts/`)**: fazem trabalho determinístico — validam se o Markdown tem as seções esperadas (`validate_export.py`), pré-processam exports grandes em `output/<janela>/` com resumo compacto, cobertura por request, histórico externo separado, matriz CSV par a par (com contenção total e neutralização de fórmulas), conflitos/riscos e HTML local seguro (`preprocess_export.py`), além do cruzamento direto em stdout (`analyze_window.py`).
+- **IA (Codex / LLM)**: começa sempre por `output/<janela>/resumo.md` (sem carregar `historico-externo.json` por padrão), interpreta o código ABAP dos recortes `requests/<TRKORR>.md` necessários, correlaciona definições e chamadas com evidência, avalia risco de sobrescrita e redige os relatórios técnico e executivo (CAB) com rastreabilidade.

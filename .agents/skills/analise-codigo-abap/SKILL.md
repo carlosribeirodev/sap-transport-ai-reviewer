@@ -5,7 +5,9 @@ description: Revisa trechos de diff ABAP quanto a performance, autorizacoes, tra
 
 # Análise de Código ABAP nos Diffs
 
-Use esta skill para inspecionar os blocos `diff` de cada objeto suportado (`PROG`, `REPS`, `CLAS`, `METH`, `CPUB`, `CPRI`, `CPRO`, `CLSD`).
+Use esta skill para inspecionar os blocos `diff` (com cabeçalhos `@@ -old,+new @@` e contexto) e os blocos `abap` de contexto ativo (quando não há base no `VRSD`) de cada objeto suportado (`PROG`, `REPS`, `CLAS`, `METH`, `CPUB`, `CPRI`, `CPRO`, `CLSD`, `FUNC`, `FUGR` via módulos de função), além dos metadados DDIC enriquecidos (`TABL`/`TABD`, `DTEL`/`DTED`, `DOMA`/`DOMD`), qualidade da base (incluindo Transportes de Cópia `T`) e possíveis parametrizações referenciadas (`TVARVC`, `PARAMETER ID`, tabelas `Z*/Y*`/`Txxx`).
+
+> **Importante:** Quando um objeto estiver marcado como `Sem base anterior (contexto ativo)`, seu bloco ` ```abap ` **não** representa um diff com linhas todas adicionadas (`+`) — revise-o como código de contexto e confirme no SAP se o objeto já existe no destino.
 
 ## Checklist de Revisão
 

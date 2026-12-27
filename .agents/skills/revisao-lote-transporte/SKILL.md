@@ -11,11 +11,17 @@ Use esta skill quando o usuário pedir para revisar uma request ou uma janela de
 
 1. **Confirmar o arquivo de entrada**: verifique qual arquivo em `input/` (ou `examples/`) deve ser analisado.
 2. **Validar estrutura e riscos de exposição**:
-   - Execute `python scripts/validate_export.py <arquivo>`.
+   - Execute `python scripts/validate_export.py <arquivo>` (opcional: `--strict-secrets` e `--pseudonymize-out <copia.md>`).
    - Se houver alertas de possíveis segredos ou dados pessoais, alerte o usuário imediatamente antes de prosseguir.
-3. **Executar cruzamento determinístico da janela**:
-   - Execute `python scripts/analyze_window.py <arquivo> --format markdown`.
-   - Use as métricas, inventário, objetos em comum e referências cruzadas como base factual.
+2. **Pré-processar localmente (recomendado para exports grandes)**:
+   - Execute `python scripts/preprocess_export.py <arquivo> --output-dir output` (opcional: `--window-name <nome>` e `--evidence <evidencias.json|.md>`).
+   - **Comece pelo `output/<janela>/resumo.md`** e leia apenas os arquivos `output/<janela>/requests/<TRKORR>.md` necessários.
+   - **Não carregue `historico-externo.json` no contexto da IA** por padrão.
+   - Consulte `matriz-sobreposicao.csv` (com percentuais direcionais e contenção total), `dependencias.json`, `conflitos-e-riscos.json`, `cobertura.json` e `relatorio.html` (HTML local seguro com gráfico de dependências e resumo CAB).
+3. **Cruzamento determinístico em stdout (opcional)**:
+   - Execute `python scripts/analyze_window.py <arquivo> --format markdown` (opcionais: `--evidence <evidencias.json|.md>` para anexar histórico de importações e `ATC`/`SCI`/`ABAP Unit` locais, e `--compare-target <export_destino.md>` para comparação local incluindo DDIC campo a campo).
+   - Use as métricas, cobertura por request, schema (`1.0` ou `2.0`), inventário deduplicado, registros `CORR`, resumo seguro `E071K` (`TABU`/`VDAT`), objetos em comum, qualidade das bases, operações destrutivas em linhas adicionadas (`+`), objetos de autorização, possíveis renomeações e risco explicável como base factual.
+   - Lembre-se: status `E070` não comprova importação no `STMS`, `/RELEASED/` indica destino indeterminado e ausência de dependência detectada **não** comprova independência.
 4. **Aplicar as análises especializadas**:
    - **Código ABAP** (`analise-codigo-abap`): revisar diffs quanto a performance, autorizações, exceções, controle de transação e segurança.
    - **Conflitos e Dependências** (`conflitos-e-dependencias`): montar grafo de dependências, detectar inversões na sequência prevista, sinalizar sobrescritas e pré-requisitos externos.

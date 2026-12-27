@@ -24,9 +24,17 @@ Projeto gratuito e aberto para revisar transportes (requests e tasks) de **SAP E
 | [`.agents/skills/`](.agents/skills/revisao-lote-transporte/SKILL.md) | Skills especializadas (revisão do lote, ABAP, conflitos/dependências, impacto/CAB) |
 | [`scripts/`](scripts/validate_export.py) | Scripts Python (stdlib) para validar a entrada, cruzar inventários e detectar dependências |
 | [`templates/`](templates/relatorio-tecnico.md) | Modelos de relatório técnico e resumo executivo para o CAB |
-| [`examples/`](examples/01-request-simples-baixo-risco/input.md) | Três cenários sintéticos completos com resultados esperados para testar sem SAP |
+| [`examples/`](examples/01-request-simples-baixo-risco/input.md) | Quatro cenários sintéticos completos com resultados esperados para testar sem SAP |
 | [`docs/`](docs/arquitetura.md) | Arquitetura, segurança/privacidade e limitações conhecidas do MVP |
 | `input/` e `output/` | Pastas locais de trabalho ignoradas pelo Git |
+
+## Demo do vídeo · Faturamento em lote
+
+A equipe quer liberar cinco requests antes do fechamento. A ordem proposta é segura? Abra a raiz do repositório no Codex e cole o pedido abaixo. O [arquivo da demo](examples/04-demo-faturamento/input.md) é fictício e pode ser usado diretamente, sem instalar o report ABAP.
+
+> Siga o AGENTS.md e analise somente examples/04-demo-faturamento/input.md. Use demo-faturamento como nome da janela. Posso liberar na ordem proposta? Mostre o trecho de maior risco, explique o impacto para outro centro e separe conflitos de Customizing por evidência. Gere o parecer técnico e o resumo CAB com os testes necessários para decidir.
+
+Depois, abra `output/demo-faturamento/relatorio.html` no navegador e confira o [gabarito](examples/04-demo-faturamento/expected-findings.md).
 
 ## Início rápido (sem SAP, usando exemplos sintéticos)
 
@@ -34,18 +42,19 @@ Pré-requisitos locais: **Python 3.10+** (apenas biblioteca padrão, sem `pip in
 
 1. Valide um arquivo de entrada sintético:
    ```bash
-   python scripts/validate_export.py examples/03-janela-golive-multirequests/input.md
+   python scripts/validate_export.py examples/04-demo-faturamento/input.md
    ```
-2. Execute o pré-processamento e cruzamento de janela:
+2. Pré-processe a janela localmente (ideal para exports grandes — gera `output/<janela>/resumo.md`, `cobertura.json`, `dependencias.json`, `conflitos-e-riscos.json`, `matriz-sobreposicao.csv`, `historico-externo.json`, `requests/<TRKORR>.md` e `relatorio.html`):
    ```bash
-   python scripts/analyze_window.py examples/03-janela-golive-multirequests/input.md
+   python scripts/preprocess_export.py examples/04-demo-faturamento/input.md --window-name demo-faturamento
    ```
+   *(Para visualização direta em stdout, também está disponível `python scripts/analyze_window.py examples/04-demo-faturamento/input.md`.)*
 3. Execute a suíte de verificação dos scripts:
    ```bash
    python scripts/run_checks.py
    ```
-4. Para testar com seu assistente (Codex, etc.), copie um exemplo para `input/janela.md` e peça:
-   > Analise todas as requests de `input/janela.md` como uma única janela de go-live. Identifique dependências, possíveis sobrescritas e pré-requisitos ausentes. Proponha uma ordem de importação com evidências e destaque o que preciso confirmar no SAP.
+4. Para testar com seu assistente (Codex, etc.), rode o pré-processador e peça para começar pelo resumo:
+   > Leia `output/<janela>/resumo.md` primeiro (não carregue `historico-externo.json`). Aprofunde apenas nos arquivos `requests/<TRKORR>.md` necessários. Identifique dependências com evidência, possíveis sobrescritas, conflitos Customizing e pré-requisitos ausentes. Não proponha ordem nem independência sem evidência e destaque o que preciso confirmar no SAP.
 
 ## Início rápido (com SAP ECC / S/4HANA)
 

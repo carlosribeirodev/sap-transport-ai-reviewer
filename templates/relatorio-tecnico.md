@@ -1,17 +1,21 @@
 # Relatório Técnico de Revisão de Transportes SAP
 
 - **Lote analisado**: `<arquivo_de_entrada>`
+- **Versao do schema**: `<2.0 / 1.0 (legado)>`
 - **Data da análise**: `<YYYY-MM-DD>`
-- **Sistema de origem / destino**: `<SYSID> -> <DESTINO>`
+- **Sistema de origem / destino**: `<SYSID> -> <DESTINO> (origem: <P_TARSY / E070-TARSYSTEM>)`
 - **Requests no lote**: `<lista>`
 - **Sequência prevista informada**: `<se informada / Não informada>`
+- **Evidências locais opcionais**: `<arquivo --evidence ou Nao fornecidas>`
+- **Comparação opcional com destino**: `<arquivo --compare-target ou Nao fornecida>`
 
 ---
 
 ## 1. Resumo Executivo Técnico
 
-- **Cobertura da análise**: `<total de requests, objetos totais, objetos com diff, objetos somente inventário, truncamentos>`
+- **Cobertura da análise**: `<requests, tasks, objetos de repositorio deduplicados, registros CORR, comparados, sem diferencas, novos comprovados, sem base (contexto ativo), excluidos, inativos, falhas de leitura, DDIC enriquecido, somente inventario, truncamentos>`
 - **Principais riscos identificados**: `<lista curta com severidade>`
+- **Qualidade e importacoes (STMS / ATC / SCI / ABAP Unit)**: `<evidencias locais fornecidas ou [Informacao indisponivel]>`
 - **Limitações de visibilidade neste lote**: `<versões ausentes, comparações inconclusivas, objetos sem diff no MVP>`
 
 ---
@@ -37,7 +41,7 @@
 ## 4. Ordem de Importação Sugerida
 
 - **Inversões detectadas na sequência prevista**: `<se houver>`
-- **Requests independentes** (podem ser importadas em qualquer ordem):
+- **Requests sem dependencia detectada** (ausência de evidência não comprova independência):
   - `<REQ>`
 - **Sequência parcial recomendada para requests dependentes**:
   1. `<REQ_1>` — justificativa com evidência
