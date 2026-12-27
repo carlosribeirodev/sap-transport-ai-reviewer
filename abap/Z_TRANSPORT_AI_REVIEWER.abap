@@ -4,7 +4,7 @@
 *& SAP Transport AI Reviewer - Extrator local de requests/tasks em
 *& formato Markdown para revisao consultiva assistida por IA.
 *&
-*& Compatibilidade: SAP ECC (NW 7.02+) e SAP S/4HANA.
+*& Compatibilidade: SAP ECC (alvo ABAP 7.50+, validar no sistema) e SAP S/4HANA.
 *& Execucao: Primeiro plano via SAP GUI (usa GUI_DOWNLOAD).
 *&---------------------------------------------------------------------*
 REPORT z_transport_ai_reviewer.
@@ -127,6 +127,7 @@ CLASS lcl_diff_engine IMPLEMENTATION.
           lv_found_old TYPE i,
           lv_found_new TYPE i,
           lv_k         TYPE i,
+          lv_index     TYPE i,
           lv_out_cnt   TYPE i,
           lv_lookahead TYPE i VALUE 25.
 
@@ -161,7 +162,8 @@ CLASS lcl_diff_engine IMPLEMENTATION.
 
         lv_k = 1.
         WHILE lv_k <= lv_lookahead AND ( lv_j + lv_k ) <= lv_new_cnt.
-          READ TABLE lt_new INDEX ( lv_j + lv_k ) INTO lv_line.
+          lv_index = lv_j + lv_k.
+          READ TABLE lt_new INDEX lv_index INTO lv_line.
           IF lv_line = lv_old_line.
             lv_found_new = lv_j + lv_k.
             EXIT.
@@ -171,7 +173,8 @@ CLASS lcl_diff_engine IMPLEMENTATION.
 
         lv_k = 1.
         WHILE lv_k <= lv_lookahead AND ( lv_i + lv_k ) <= lv_old_cnt.
-          READ TABLE lt_old INDEX ( lv_i + lv_k ) INTO lv_line.
+          lv_index = lv_i + lv_k.
+          READ TABLE lt_old INDEX lv_index INTO lv_line.
           IF lv_line = lv_new_line.
             lv_found_old = lv_i + lv_k.
             EXIT.
@@ -297,7 +300,7 @@ CLASS lcl_transport_extractor DEFINITION FINAL.
         is_obj        TYPE ty_obj_item
         it_added_code TYPE STANDARD TABLE.
     METHODS build_markdown.
-    METHODS download_markdown.
+    METHODS download_markdown RETURNING VALUE(rv_saved) TYPE abap_bool.
     METHODS is_diff_supported
       IMPORTING
         iv_pgmid          TYPE e071-pgmid
@@ -340,10 +343,16 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
     mv_level = p_level.
     TRANSLATE mv_level TO UPPER CASE.
     IF mv_level <> 'BASICA' AND mv_level <> 'INTERMEDIARIA' AND mv_level <> 'COMPLETA'.
-      mv_level = 'COMPLETA'.
-      APPEND 'Nivel de exportacao nao reconhecido; ajustado para COMPLETA.' TO mt_warnings.
+      MESSAGE 'Nivel de exportacao invalido.' TYPE 'E'.
     ENDIF.
 
+    IF p_maxln <= 0.
+      MESSAGE 'Informe um limite positivo de linhas.' TYPE 'E'.
+    ENDIF.
+    AUTHORITY-CHECK OBJECT 'S_TRANSPRT' ID 'ACTVT' FIELD '03' ID 'TTYPE' FIELD '*'.
+    IF sy-subrc <> 0.
+      MESSAGE 'Sem autorizacao para consulta de transportes.' TYPE 'E'.
+    ENDIF.
     resolve_requests_and_tasks( ).
     IF mt_requests IS INITIAL.
       MESSAGE 'Nenhuma request valida encontrada para os criterios informados.' TYPE 'I' DISPLAY LIKE 'W'.
@@ -357,7 +366,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
     ENDIF.
 
     build_markdown( ).
-    download_markdown( ).
+    CHECK download_markdown( ) = abap_true.
 
     lv_msg = |Exportacao concluida: { lines( mt_requests ) } request(s), { lines( mt_objects ) } objeto(s).|.
     MESSAGE lv_msg TYPE 'S'.
@@ -380,6 +389,12 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
       INTO TABLE lt_e070_sel
       WHERE trkorr IN s_trkorr.
 
+    LOOP AT s_trkorr INTO DATA(ls_range) WHERE sign = 'I' AND option = 'EQ'.
+      READ TABLE lt_e070_sel WITH KEY trkorr = ls_range-low TRANSPORTING NO FIELDS.
+      IF sy-subrc <> 0.
+        APPEND |Request/task { ls_range-low } ausente da selecao efetiva.| TO mt_warnings.
+      ENDIF.
+    ENDLOOP.
     IF lt_e070_sel IS INITIAL.
       RETURN.
     ENDIF.
@@ -655,6 +670,20 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    AUTHORITY-CHECK OBJECT 'S_DEVELOP'
+      ID 'DEVCLASS' FIELD is_obj-devclass
+      ID 'OBJTYPE' FIELD is_obj-object
+      ID 'OBJNAME' FIELD is_obj-obj_name
+      ID 'P_GROUP' DUMMY
+      ID 'ACTVT' FIELD '03'.
+    IF sy-subrc <> 0.
+      ls_diff-unit_name = is_obj-obj_name.
+      ls_diff-status_label = 'Inconclusiva'.
+      ls_diff-limit_note = 'Sem autorizacao para consultar o codigo.'.
+      APPEND ls_diff TO et_diffs.
+      RETURN.
+    ENDIF.
+
     IF ( is_obj-pgmid = 'R3TR' AND is_obj-object = 'PROG' ) OR
        ( is_obj-pgmid = 'LIMU' AND is_obj-object = 'REPS' ).
       lv_vrs_type  = 'REPS'.
@@ -687,11 +716,13 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
     ELSEIF is_obj-pgmid = 'R3TR' AND is_obj-object = 'CLAS'.
       lv_cls_pad = is_obj-obj_name.
       OVERLAY lv_cls_pad WITH '=============================='.
-      CONCATENATE lv_cls_pad '%' INTO lv_pattern.
+      lv_pattern = lv_cls_pad.
+      REPLACE ALL OCCURRENCES OF '_' IN lv_pattern WITH '#_'.
+      CONCATENATE lv_pattern '%' INTO lv_pattern.
 
       SELECT progname FROM reposrc
         INTO TABLE lt_reposrc
-        WHERE progname LIKE lv_pattern
+        WHERE progname LIKE lv_pattern ESCAPE '#'
           AND r3state = 'A'.
 
       IF lt_reposrc IS INITIAL.
@@ -745,6 +776,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
           lv_found_cur TYPE abap_bool,
           lt_before    TYPE STANDARD TABLE OF abaptxt255,
           lt_after     TYPE STANDARD TABLE OF abaptxt255,
+          lt_trdir     TYPE STANDARD TABLE OF trdir,
           lv_rc        TYPE sy-subrc.
 
     CLEAR rs_res.
@@ -757,9 +789,12 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
         AND objname = iv_vrs_name
       ORDER BY versno DESCENDING.
 
+    DELETE lt_vrsd WHERE versno = '00000'.
     LOOP AT lt_vrsd INTO ls_vrsd.
       IF ls_vrsd-korrnum = iv_req OR ls_vrsd-korrnum = iv_task.
-        ls_vrsd_cur  = ls_vrsd.
+        IF lv_found_cur = abap_false.
+          ls_vrsd_cur = ls_vrsd.
+        ENDIF.
         lv_found_cur = abap_true.
         CONTINUE.
       ENDIF.
@@ -771,7 +806,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
 
     IF lv_found_cur = abap_false.
       " Request pode estar modificavel: pega a versao ativa atual e a ultima versao historica do VRSD
-      READ REPORT iv_prog_name INTO lt_after.
+      READ REPORT iv_prog_name INTO lt_after STATE 'A'.
       IF sy-subrc = 0.
         rs_res-after_prov = |Versao ativa atual em { sy-sysid } (REPOSRC; pode incluir alteracoes posteriores)|.
       ELSE.
@@ -791,6 +826,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
             versno      = ls_vrsd_prev-versno
           TABLES
             repos_tab   = lt_before
+            trdir_tab   = lt_trdir
           EXCEPTIONS
             no_version  = 1
             OTHERS      = 2.
@@ -816,12 +852,18 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
           versno      = ls_vrsd_cur-versno
         TABLES
           repos_tab   = lt_after
+          trdir_tab   = lt_trdir
         EXCEPTIONS
           no_version  = 1
           OTHERS      = 2.
       lv_rc = sy-subrc.
       IF lv_rc <> 0.
-        READ REPORT iv_prog_name INTO lt_after.
+        READ REPORT iv_prog_name INTO lt_after STATE 'A'.
+        IF sy-subrc <> 0.
+          rs_res-status_label = 'Inconclusiva'.
+          rs_res-limit_note = 'Versao historica e codigo ativo indisponiveis.'.
+          RETURN.
+        ENDIF.
         rs_res-after_prov = |Versao ativa atual (fallback; VRSD { ls_vrsd_cur-versno } indisponivel)|.
       ELSE.
         rs_res-after_prov = |VRSD versno { ls_vrsd_cur-versno } (request { ls_vrsd_cur-korrnum })|.
@@ -835,6 +877,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
             versno      = ls_vrsd_prev-versno
           TABLES
             repos_tab   = lt_before
+            trdir_tab   = lt_trdir
           EXCEPTIONS
             no_version  = 1
             OTHERS      = 2.
@@ -844,6 +887,7 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
         ELSE.
           rs_res-before_prov  = 'Falha ao ler versao anterior no VRSD'.
           rs_res-status_label = 'Inconclusiva'.
+          RETURN.
         ENDIF.
       ELSE.
         rs_res-before_prov  = 'Nenhuma versao anterior no VRSD (possivel criacao inicial)'.
@@ -882,6 +926,12 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
 
     LOOP AT it_added_code INTO lv_code.
       lv_upper = lv_code.
+      SHIFT lv_upper LEFT DELETING LEADING space.
+      IF lv_upper IS NOT INITIAL.
+        IF lv_upper(1) = '*' OR lv_upper(1) = '"'.
+          CONTINUE.
+        ENDIF.
+      ENDIF.
       TRANSLATE lv_upper TO UPPER CASE.
 
       LOOP AT mt_objects INTO ls_other WHERE parent_req <> is_obj-parent_req.
@@ -929,8 +979,8 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
 
     CLEAR mt_md.
 
-    WRITE sy-datum TO lv_date_str USING EDIT MASK '____-__-__'.
-    WRITE sy-uzeit TO lv_time_str USING EDIT MASK '__:__:__'.
+    lv_date_str = |{ sy-datum DATE = ISO }|.
+    lv_time_str = |{ sy-uzeit TIME = ISO }|.
 
     IF p_tarsy IS NOT INITIAL.
       lv_target = p_tarsy.
@@ -1085,8 +1135,10 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
 
     append_md( '### Ocorrencias em Outras Requests Fora do Lote' ).
     append_md( '' ).
-    IF mt_ext_occ IS INITIAL.
-      append_md( '- Nenhuma ocorrencia externa encontrada (ou consulta externa desabilitada).' ).
+    IF mv_level <> 'COMPLETA' OR p_ext = abap_false.
+      append_md( '- Consulta externa desabilitada.' ).
+    ELSEIF mt_ext_occ IS INITIAL.
+      append_md( '- Nenhuma ocorrencia externa encontrada.' ).
     ELSE.
       append_md( '| Objeto | Request Externa | Pai | Status | Usuario | Data | Descricao |' ).
       append_md( '|---|---|---|---|---|---|---|' ).
@@ -1159,6 +1211,8 @@ CLASS lcl_transport_extractor IMPLEMENTATION.
 
     IF sy-subrc <> 0.
       MESSAGE 'Erro ao salvar arquivo local via GUI_DOWNLOAD.' TYPE 'E'.
+    ELSE.
+      rv_saved = abap_true.
     ENDIF.
   ENDMETHOD.
 

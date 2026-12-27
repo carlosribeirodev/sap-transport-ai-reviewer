@@ -2,7 +2,10 @@
 
 Projeto gratuito e aberto para revisar transportes (requests e tasks) de **SAP ECC** e **SAP S/4HANA** antes da importação em QA ou Produção.
 
-O fluxo foi desenhado para ser **simples, barato e seguro**:
+> **MVP experimental.** O report tem como alvo ABAP 7.50 ou superior e ainda precisa de ativação e validação em SAP GUI. Comece pelos exemplos sintéticos. A recuperação histórica de classes e métodos depende das chaves de versão disponíveis no sistema. Confirme as comparações na SE24 ou no ADT.
+
+## Fluxo de revisão
+
 1. Um report ABAP (`Z_TRANSPORT_AI_REVIEWER`) é executado no **SAP GUI** em primeiro plano.
 2. O usuário seleciona uma única request ou um lote inteiro (janela de go-live).
 3. O report coleta metadados, inventário, diffs com proveniência de versão, objetos em comum e ocorrências externas, salvando **um único arquivo Markdown localmente** via `GUI_DOWNLOAD` — sem conexão direta entre o SAP e qualquer modelo de IA.

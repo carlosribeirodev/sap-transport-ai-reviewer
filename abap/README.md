@@ -19,7 +19,7 @@ Este diretório contém o report ABAP responsável por extrair os dados das requ
 
 ## Autorizações necessárias
 
-O usuário que executa o report em primeiro plano precisa apenas de permissão de leitura nas tabelas padrão do CTS/Repositório (`E070`, `E07T`, `E071`, `TADIR`, `VRSD`, `REPOSRC`) e permissão para gravação local via `GUI_DOWNLOAD` (`S_GUI` com atividade `61` / download).
+O report exige consulta de transportes (`S_TRANSPRT`, atividade 03 para todos os tipos) e verifica `S_DEVELOP` para exibir o código de cada objeto. Confira com Basis as autorizações de download no SAP GUI. Restrinja a execução a revisores autorizados a consultar o inventário completo. Subobjetos sem pacote identificado podem exigir revisão manual.
 
 > **Importante:** O report não altera objetos, não libera requests e não executa transportes.
 

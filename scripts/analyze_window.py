@@ -201,7 +201,7 @@ def analyze_dependencies(parsed: dict) -> dict:
         for unit, code_line in req_data["added_lines"]:
             upper_line = code_line.upper()
             for obj_name, owners in obj_owners.items():
-                if obj_name in upper_line:
+                if re.search(r"(?<![A-Z0-9_/])" + re.escape(obj_name) + r"(?![A-Z0-9_/])", upper_line):
                     for owner in owners:
                         if owner != req_id:
                             pair = (owner, req_id)
@@ -288,14 +288,14 @@ def format_markdown(analysis: dict) -> str:
         "",
         f"- **Requests no lote**: {analysis['request_count']}",
         f"- **Objetos inventariados**: {analysis['total_objects']}",
-        f"- **Requests independentes**: {', '.join(analysis['independent_requests']) or 'Nenhuma'}",
-        f"- **Ordem parcial sugerida (sem ciclos)**: {' -> '.join(analysis['suggested_partial_order']) or 'Indisponivel'}",
+        f"- **Requests sem dependência identificada**: {', '.join(analysis['independent_requests']) or 'Nenhuma'}",
+        f"- **Ordem hipotética a validar no destino**: {' -> '.join(analysis['suggested_partial_order']) or 'Indisponivel'}",
         "",
     ]
 
     if analysis["circular_or_blocked_requests"]:
         lines.append(
-            f"- **ALERTA - Ciclo detectado envolvendo**: {', '.join(analysis['circular_or_blocked_requests'])}"
+            f"- **ALERTA - Requests em ciclo ou bloqueadas por ciclo**: {', '.join(analysis['circular_or_blocked_requests'])}"
         )
         lines.append("")
 
@@ -303,12 +303,12 @@ def format_markdown(analysis: dict) -> str:
         lines.append("## Inversoes na Sequencia Prevista")
         for inv in analysis["inversions"]:
             lines.append(
-                f"- `{inv['prerequisite']}` (pos {inv['planned_positions'][inv['prerequisite']]}) deve entrar ANTES de `{inv['dependent']}` (pos {inv['planned_positions'][inv['dependent']]})"
+                f"- `{inv['prerequisite']}` (pos {inv['planned_positions'][inv['prerequisite']]}) pode precisar entrar antes de `{inv['dependent']}` (pos {inv['planned_positions'][inv['dependent']]})"
             )
         lines.append("")
 
     if analysis["dependencies"]:
-        lines.append("## Dependencias Detectadas")
+        lines.append("## Possíveis dependências por referência textual")
         for dep in analysis["dependencies"]:
             lines.append(
                 f"- `{dep['prerequisite']}` -> `{dep['dependent']}` (Objeto: `{dep['object']}`; Evidencia: {dep['source']})"
